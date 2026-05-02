@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Google scrape — JSON</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: #0f1419;
+        --surface: #1a2332;
+        --border: #2d3d52;
+        --text: #e7ecf3;
+        --muted: #8b9bb4;
+        --accent: #3d9cf0;
+        --accent-dim: #2d7aba;
+        --error: #f07178;
+        --mono: ui-monospace, "Cascadia Code", "Source Code Pro", Menlo,
+          Consolas, monospace;
+        --sans: system-ui, "Segoe UI", Roboto, sans-serif;
+      }
+      @media (prefers-color-scheme: light) {
+        :root {
+          --bg: #f4f6f9;
+          --surface: #fff;
+          --border: #d0dae6;
+          --text: #1a2332;
+          --muted: #5c6b80;
+          --accent: #0866cc;
+          --accent-dim: #064d99;
+          --error: #c41e28;
+        }
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        font-family: var(--sans);
+        background: var(--bg);
+        color: var(--text);
+        line-height: 1.5;
+      }
+      .wrap {
+        max-width: 880px;
+        margin: 0 auto;
+        padding: 2.5rem 1.25rem 4rem;
+      }
+      h1 {
+        font-size: 1.35rem;
+        font-weight: 600;
+        margin: 0 0 0.35rem;
+        letter-spacing: -0.02em;
+      }
+      .sub {
+        color: var(--muted);
+        font-size: 0.9rem;
+        margin: 0 0 1.75rem;
+      }
+      form {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.6rem;
+        margin-bottom: 1.25rem;
+      }
+      input[type="text"] {
+        flex: 1 1 220px;
+        padding: 0.65rem 0.85rem;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        background: var(--surface);
+        color: var(--text);
+        font-size: 1rem;
+      }
+      input[type="text"]::placeholder {
+        color: var(--muted);
+      }
+      button {
+        padding: 0.65rem 1.15rem;
+        border: none;
+        border-radius: 8px;
+        font-size: 0.95rem;
+        font-weight: 600;
+        cursor: pointer;
+        background: var(--accent);
+        color: #fff;
+      }
+      button:hover:not(:disabled) {
+        background: var(--accent-dim);
+      }
+      button:disabled {
+        opacity: 0.55;
+        cursor: not-allowed;
+      }
+      .panel {
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        background: var(--surface);
+        overflow: hidden;
+      }
+      .panel-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 0.65rem 0.95rem;
+        border-bottom: 1px solid var(--border);
+        font-size: 0.82rem;
+        color: var(--muted);
+      }
+      .status {
+        min-height: 1.25rem;
+        margin-top: 0.75rem;
+        font-size: 0.88rem;
+        color: var(--muted);
+      }
+      .status.error {
+        color: var(--error);
+      }
+      pre {
+        margin: 0;
+        padding: 1rem 1.1rem 1.25rem;
+        font-family: var(--mono);
+        font-size: 0.82rem;
+        line-height: 1.45;
+        overflow: auto;
+        max-height: min(72vh, 640px);
+        white-space: pre-wrap;
+        word-break: break-word;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <h1>Search &amp; JSON</h1>
+      <p class="sub">
+        Enter a query. Results are scraped with Playwright and shown as JSON
+        below (first page, up to 10 organic-style rows).
+      </p>
+
+      <form id="form" autocomplete="off">
+        <input
+          id="keyword"
+          name="keyword"
+          type="text"
+          placeholder="e.g. playwright automation"
+          required
+          autofocus
+        />
+        <button type="submit" id="submit">Fetch JSON</button>
+      </form>
+
+      <div class="panel">
+        <div class="panel-head">
+          <span>Response</span>
+          <span id="meta"></span>
+        </div>
+        <pre id="out">{ }</pre>
+      </div>
+
+      <p id="status" class="status" aria-live="polite"></p>
+    </div>
+
+    <script>
+      const form = document.getElementById("form");
+      const keywordEl = document.getElementById("keyword");
+      const submitBtn = document.getElementById("submit");
+      const outEl = document.getElementById("out");
+      const metaEl = document.getElementById("meta");
+      const statusEl = document.getElementById("status");
+
+      function showStatus(text, isError) {
+        statusEl.textContent = text || "";
+        statusEl.classList.toggle("error", Boolean(isError));
+      }
+
+      form.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const keyword = keywordEl.value.trim();
+        if (!keyword) return;
+
+        submitBtn.disabled = true;
+        showStatus("Running scrape…");
+        metaEl.textContent = "";
+        outEl.textContent = "{}";
+
+        const started = performance.now();
+
+        try {
+          const res = await fetch("/api/scrape", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ keyword }),
+          });
+
+          const body = await res.json().catch(() => ({}));
+          const elapsed = Math.round(performance.now() - started);
+
+          if (!res.ok) {
+            outEl.textContent = JSON.stringify(body, null, 2);
+            metaEl.textContent = elapsed + " ms · HTTP " + res.status;
+            showStatus(body?.error || "Request failed", true);
+            return;
+          }
+
+          metaEl.textContent = elapsed + " ms · OK";
+          outEl.textContent = JSON.stringify(body, null, 2);
+          showStatus("");
+        } catch (err) {
+          metaEl.textContent = "";
+          outEl.textContent = JSON.stringify(
+            { error: String(err?.message || err) },
+            null,
+            2,
+          );
+          showStatus(String(err?.message || err), true);
+        } finally {
+          submitBtn.disabled = false;
+        }
+      });
+    </script>
+  </body>
+</html>

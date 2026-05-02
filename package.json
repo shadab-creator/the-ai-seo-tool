@@ -1,0 +1,26 @@
+{
+  "name": "the-ai-seo-tool",
+  "version": "1.0.0",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js",
+    "web": "node server.js",
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/shadab-creator/the-ai-seo-tool.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "bugs": {
+    "url": "https://github.com/shadab-creator/the-ai-seo-tool/issues"
+  },
+  "homepage": "https://github.com/shadab-creator/the-ai-seo-tool#readme",
+  "description": "",
+  "dependencies": {
+    "express": "^5.2.1",
+    "playwright": "^1.59.1"
+  }
+}
